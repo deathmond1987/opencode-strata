@@ -71,7 +71,7 @@
         "output": 8192
       },
       "options": {
-        "baseURL": "http://172.2.0.1:8080/v1",
+        "baseURL": "http://172.2.0.1:15000/v1",
         "apiKey": "{env:STRATA_API_KEY}"
       },
       "models": {

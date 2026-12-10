@@ -5,6 +5,7 @@ ENV LANG=C.UTF-8 \
     NPM_CONFIG_UPDATE_NOTIFIER=false \
     NPM_CONFIG_FUND=false \
     OPENCODE_DISABLE_AUTOUPDATE=true \
+    OPENCODE_DISABLE_LSP_DOWNLOAD=true \
     XDG_DATA_HOME=/home/opencode-dev/.local/share \
     XDG_CONFIG_HOME=/home/opencode-dev/.config \
     XDG_CACHE_HOME=/home/opencode-dev/.cache \
@@ -72,8 +73,8 @@ RUN apk add --no-cache \
         github-cli \
         shellcheck \
         ruff \
-        libstdc++ && \
-    CLANG_VER=$(clang --version | sed -n 's/.*clang version \([0-9]\{1,2\}\).*/\1/p') && \
+        libstdc++
+RUN CLANG_VER=$(clang --version | sed -n 's/.*clang version \([0-9]\{1,2\}\).*/\1/p') && \
     apk add --no-cache "clang${CLANG_VER}-extra-tools" "clang${CLANG_VER}-dev" "lld${CLANG_VER}" && \
     git config --system --add safe.directory '*' && \
     git config --system user.name 'OpenCode Dev' && \
@@ -83,6 +84,7 @@ RUN apk add --no-cache \
     chmod 0755 /usr/local/bin/hadolint
 
 RUN npm install -g \
+        --allow-scripts=opencode-ai \
         opencode-ai \
         pyright \
         typescript-language-server \
@@ -91,6 +93,7 @@ RUN npm install -g \
         @tailwindcss/language-server \
         emmet-ls \
         vscode-langservers-extracted \
+        yaml-language-server \
         @biomejs/biome \
         dockerfile-language-server-nodejs
 
@@ -98,6 +101,93 @@ RUN adduser -D -u 1000 -h /home/opencode-dev opencode-dev && \
     mkdir -p /home/opencode-dev/.local/share/opencode \
              /home/opencode-dev/.config/opencode \
              /home/opencode-dev/.cache/opencode
+
+COPY --chown=opencode-dev:opencode-dev <<'JSONC' /home/opencode-dev/.config/opencode/opencode.jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "strata/local-model",
+  "lsp": {
+    "clangd": {
+      "command": ["clangd"]
+    },
+    "rust": {
+      "command": ["rust-analyzer"]
+    },
+    "gopls": {
+      "command": ["gopls"]
+    },
+    "zls": {
+      "command": ["zls"]
+    },
+    "pyright": {
+      "command": ["pyright-langserver", "--stdio"]
+    },
+    "typescript": {
+      "command": ["typescript-language-server", "--stdio"]
+    },
+    "bash": {
+      "command": ["bash-language-server", "start"]
+    },
+    "lua-ls": {
+      "command": ["lua-language-server"]
+    },
+    "yaml-ls": {
+      "command": ["yaml-language-server", "--stdio"]
+    },
+    "dockerfile": {
+      "command": ["docker-langserver", "--stdio"],
+      "extensions": [".dockerfile", "Dockerfile"]
+    },
+    "ansible": {
+      "command": ["ansible-language-server", "--stdio"],
+      "extensions": [".yml", ".yaml"]
+    },
+    "html": {
+      "command": ["vscode-html-language-server", "--stdio"],
+      "extensions": [".html"]
+    },
+    "css": {
+      "command": ["vscode-css-language-server", "--stdio"],
+      "extensions": [".css"]
+    },
+    "json": {
+      "command": ["vscode-json-language-server", "--stdio"],
+      "extensions": [".json"]
+    },
+    "markdown": {
+      "command": ["vscode-markdown-language-server", "--stdio"],
+      "extensions": [".md"]
+    },
+    "tailwindcss": {
+      "command": ["tailwindcss-language-server", "--stdio"],
+      "extensions": [".css"]
+    },
+    "emmet": {
+      "command": ["emmet-ls", "--stdio"],
+      "extensions": [".html", ".css"]
+    }
+  },
+  "provider": {
+    "strata": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Strata Engine",
+      "limit": {
+        "context": 65536,
+        "output": 8192
+      },
+      "options": {
+        "baseURL": "http://172.2.0.1:8080/v1",
+        "apiKey": "{env:STRATA_API_KEY}"
+      },
+      "models": {
+        "local-model": {
+          "name": "local-model"
+        }
+      }
+    }
+  }
+}
+JSONC
 
 RUN chown -R opencode-dev:opencode-dev /home/opencode-dev
 

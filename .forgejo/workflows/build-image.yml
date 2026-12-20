@@ -37,7 +37,7 @@ jobs:
       - name: Checkout source
         uses: https://data.forgejo.org/actions/checkout@v4
 
-      - name: Build opencode-build/Dockerfile; push latest and sha-<short>
+      - name: Build opencode-build/Dockerfile; push latest
         run: |
           set -eu
           registry="${SERVER#*://}"; registry="${registry%/}"
@@ -53,20 +53,18 @@ jobs:
           mkdir -p ~/.docker
           printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$registry" \
             "$(printf '%s:%s' "$owner" "$token" | base64 | tr -d '\n')" > ~/.docker/config.json
-          sha=$(printf '%s' "$SHA" | cut -c1-7)
           docker build \
             -t "$image:latest" \
-            -t "$image:sha-$sha" \
             --label "org.opencontainers.image.source=${SERVER%/}/$REPO" \
             --label "org.opencontainers.image.revision=$SHA" \
             ./opencode-build
           docker push "$image:latest"
-          docker push "$image:sha-$sha"
 
-      # Ретенция: каждый тег в реестре Forgejo — отдельная версия пакета.
-      # Удаляем все sha-* теги кроме keep самых свежих; latest и любые не-sha
-      # теги не трогаем. Blob'ы на диске сервера подбирает cron cleanup_packages.
-      - name: Prune old sha-* tags (keep latest + newest 5 sha-* builds)
+      # Ретенция: реестр хранит только latest. sha-теги больше не пушатся, но
+      # шаг снимает любые оставшиеся sha-* (latest и не-sha теги не трогаем —
+      # их digest может совпадать с latest, это безопасно). Blob'ы освобождает
+      # ночной cron cleanup_packages. "nothing to prune" — нормальное состояние.
+      - name: Prune all sha-* tags (registry keeps only latest)
         run: |
           set -eu
           registry="${SERVER#*://}"; registry="${registry%/}"
@@ -74,7 +72,7 @@ jobs:
           repo="${REPO##*/}"
           token="${TOKEN:-$GITHUB_TOKEN}"
           api="${SERVER%/}/api/v1/packages/$owner"
-          keep=5
+          keep=0
           curl -fsS -H "Authorization: token $token" \
             "$api?type=container&q=$repo&limit=50" > /tmp/versions.json
           jq -r --arg name "$repo" --argjson keep "$keep" '

@@ -76,8 +76,9 @@ docker run --rm -it \
 | `start-opencode.sh` | одна команда: стартует Strata (если не запущен), ждёт healthy, запускает opencode |
 
 ```bash
-./start-opencode.sh            # интерактивный TUI
-./start-opencode.sh run .      # либо любая другая команда opencode
+./start-opencode.sh                          # интерактивный TUI
+./start-opencode.sh run 'промпт'            # неинтерактивный режим opencode
+# любые другие аргументы скрипта уходят как есть в opencode
 ```
 
 `docker-compose.yml` монтирует:
@@ -86,12 +87,73 @@ docker run --rm -it \
 - `./opencode:/home/opencode-dev/` — persistent home: конфиг, кэш, state, данные сессий
 - `/var/run/docker.sock` + `group_add: 973` — доступ к docker-демонy хоста изнутри контейнера
 
-Чтобы вместо локальной сборки (`build: ./opencode-build`) использовать образ из реестра,
-замените в `docker-compose.yml` секцию `build` на:
+### docker compose с уже собранным образом (из реестра)
+
+По умолчанию `docker-compose.yml` собирает образ локально (`build: ./opencode-build`).
+Чтобы использовать готовый образ из реестра, есть два способа.
+
+**Способ 1 — правка `docker-compose.yml`** (самый предсказуемый):
+замените строку `build: ./opencode-build` на:
 
 ```yaml
     image: 192.168.1.37:3000/kosh/opencode-strata:latest
 ```
+
+**Способ 2 — override-файл** (репозиторный файл не трогаем; compose подхватывает
+`docker-compose.override.yml` автоматически, если он лежит рядом):
+
+```yaml
+# docker-compose.override.yml
+services:
+  opencode-env:
+    image: 192.168.1.37:3000/kosh/opencode-strata:latest
+```
+
+Полный цикл команд:
+
+```bash
+# 1. забрать свежий образ
+docker compose pull opencode-env        # при override-способе сначала pull,
+                                        # чтобы compose гарантированно взял реестр, а не local build
+
+# 2. поднять контейнер (TUI стартует внутри, контейнер живёт в фоне)
+docker compose up -d opencode-env
+
+# 3. подключиться к TUI или открыть shell в контейнере
+docker attach opencode-dev             # интерактив с запущенным TUI
+docker exec -it opencode-dev bash      # отдельная shell-сессия в контейнере
+
+# 4. остановить
+docker compose down                    # убрать контейнеры проекта
+docker stop opencode-dev               # либо просто остановить контейнер
+```
+
+Одноразовый интерактивный запуск (без фонового контейнера) — так работает
+`start-opencode.sh`:
+
+```bash
+docker compose run --rm opencode-env           # TUI
+docker compose run --rm opencode-env --help    # любая другая команда opencode
+```
+
+**Обновление после новой CI-сборки** (образ в реестре — единственный тег `latest`,
+поэтому достаточно перетянуть и пересоздать контейнер):
+
+```bash
+docker compose pull opencode-env
+docker compose up -d opencode-env        # пересоздаст контейнер из нового образа
+```
+
+**Вместе со Strata Engine** (модель должна быть доступна по адресу из конфига
+`baseURL`, по умолчанию `http://172.2.0.1:15000/v1`):
+
+```bash
+docker compose -f docker-compose-strata.yml up -d   # 1. сервер модели (GPU, порт 15000)
+docker compose up -d opencode-env                   # 2. среда opencode
+```
+
+Или одной командой `./start-opencode.sh` — скрипт сам поднимет Strata, дождётся
+healthy и запустит opencode (использует тот образ, на который настроен compose).
 
 ## Сборка образа и CI/CD
 

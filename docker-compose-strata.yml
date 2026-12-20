@@ -5,30 +5,18 @@ services:
     restart: unless-stopped
     ports:
       - "0.0.0.0:15000:8080"
-#    environment:
-#      FAMILY: ${FAMILY:-qwen4-35b-a3b}
-#      MODEL: ${MODEL:-ud-iq4_xs}
-#      PRESET: ${PRESET:-ud-iq4-xs}
-#      MODEL_PATH: ""
-#      CONTEXT: ${CONTEXT:-128k}
-#      KV: ${KV:-q4_0}
-#      MTP: ${MTP:-on}
-#      VISION: ${VISION:-off}
-#      EFFORT: ${EFFORT:-high}
-#      TUNE: ${TUNE:-quick}
-#      PARALLEL: ${PARALLEL:-}
     environment:
       FAMILY: ${FAMILY:-qwen4-35b-a3b}
-      MODEL: ${MODEL:-ud-iq4_xs}        # или ud-q4_k_xl, если нужно абсолютное макс. качество
-      PRESET: ${PRESET:-ud-iq4-xs}      # соответственно ud-q4-k-xl
+      MODEL: ${MODEL:-ud-iq4_xs}
+      PRESET: ${PRESET:-ud-iq4-xs}
       MODEL_PATH: ""
       CONTEXT: ${CONTEXT:-128k}
-      KV: ${KV:-int8}                   # <-- ВАЖНО: меняем q4_0 на q8_0
+      KV: ${KV:-int8}
       MTP: ${MTP:-on}
       VISION: ${VISION:-off}
       EFFORT: ${EFFORT:-high}
       TUNE: ${TUNE:-quick}
-      PARALLEL: ${PARALLEL:-1}          # фиксируем 1 слот, чтобы не делить VRAM на несколько чатов
+      PARALLEL: ${PARALLEL:-1}
       STRATA_PCIE_FAST_LINK: "1"
       API_KEY: "${STRATA_API_KEY:-sk-strata-yhlgrrWsqXKw5BZnZH50hR2ZSWipOlaE}"
     volumes:

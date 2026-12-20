@@ -4,7 +4,6 @@ set -e
 CONTAINER_NAME="strata"
 SHOULD_STOP_STRATA=false
 
-# Функция очистки, которая выполнится при выходе (в т.ч. по Ctrl+C)
 cleanup() {
     if [ "$SHOULD_STOP_STRATA" = true ]; then
         echo -e "\n==> Скрипт завершен. Останавливаю Strata..."
@@ -13,7 +12,6 @@ cleanup() {
     fi
 }
 
-# Привязываем функцию cleanup к сигналам выхода (EXIT, SIGINT / Ctrl+C)
 trap cleanup EXIT INT TERM
 
 echo "==> Проверяем состояние контейнера $CONTAINER_NAME..."
@@ -29,7 +27,6 @@ else
         echo "==> Strata не найден. Создаем и запускаем через docker-compose-strata.yml..."
         docker compose -f docker-compose-strata.yml up -d
     fi
-    # Раз мы сами его запустили — запоминаем, что его нужно выключить при выходе
     SHOULD_STOP_STRATA=true
 fi
 
@@ -50,4 +47,4 @@ while true; do
 done
 
 echo "==> Запускаем Opencode..."
-docker compose run --rm opencode-env
+docker compose run --rm opencode-env "$@"

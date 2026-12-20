@@ -84,8 +84,8 @@ RUN CLANG_VER=$(clang --version | sed -n 's/.*clang version \([0-9]\{1,2\}\).*/\
     chmod 0755 /usr/local/bin/hadolint
 
 RUN npm install -g \
-        --allow-scripts=opencode-ai \
-        opencode-ai \
+        --allow-scripts=@opencode/cli \
+        @opencode/cli \
         pyright \
         typescript-language-server \
         bash-language-server \
@@ -96,6 +96,10 @@ RUN npm install -g \
         yaml-language-server \
         @biomejs/biome \
         dockerfile-language-server-nodejs
+
+RUN apk add openssl-dev && \
+    cargo install --locked forgejo-cli -j 20 && \
+    apk del openssl-dev
 
 RUN adduser -D -u 1000 -h /home/opencode-dev opencode-dev && \
     mkdir -p /home/opencode-dev/.local/share/opencode \
@@ -194,4 +198,5 @@ RUN chown -R opencode-dev:opencode-dev /home/opencode-dev
 USER opencode-dev
 WORKDIR /home/opencode-dev
 
+#CMD ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
 CMD ["opencode"]

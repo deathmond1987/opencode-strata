@@ -28,8 +28,8 @@ jobs:
     container:
       image: alpine:3.25
     steps:
-      - name: Prerequisites - git (checkout), curl, iproute2 (dind gateway), docker-cli + buildx
-        run: apk add --no-cache git curl iproute2 docker-cli docker-cli-buildx
+      - name: Prerequisites - git, nodejs (checkout action), curl, iproute2 (dind gateway), docker-cli + buildx
+        run: apk add --no-cache git nodejs curl iproute2 docker-cli docker-cli-buildx
 
       - name: Checkout source
         uses: https://data.forgejo.org/actions/checkout@v4

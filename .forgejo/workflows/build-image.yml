@@ -1,0 +1,44 @@
+name: Build and push container image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "opencode-build/**"
+      - ".forgejo/workflows/build-image.yml"
+  workflow_dispatch:
+
+env:
+  REGISTRY: 192.168.1.37:3000
+  IMAGE_NAME: kosh/opencode-strata
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Docker environment (diagnostic)
+        run: |
+          echo "== docker version =="
+          docker version
+          echo "== insecure registries =="
+          docker info 2>/dev/null | sed -n '/Insecure Registries/,+6p' || true
+
+      - name: Log in to container registry
+        run: |
+          printf '%s' "${{ secrets.REGISTRY_TOKEN }}" \
+            | docker login "$REGISTRY" -u "${{ github.actor }}" --password-stdin
+
+      - name: Build image
+        run: |
+          docker build \
+            --tag "$REGISTRY/$IMAGE_NAME:latest" \
+            --tag "$REGISTRY/$IMAGE_NAME:sha-${{ github.sha }}" \
+            ./opencode-build
+
+      - name: Push image
+        run: |
+          docker push "$REGISTRY/$IMAGE_NAME:latest"
+          docker push "$REGISTRY/$IMAGE_NAME:sha-${{ github.sha }}"

@@ -8,37 +8,54 @@ on:
       - ".forgejo/workflows/build-image.yml"
   workflow_dispatch:
 
+defaults:
+  run:
+    shell: sh
+
 env:
-  REGISTRY: 192.168.1.37:3000
-  IMAGE_NAME: kosh/opencode-strata
+  REPO: ${{ github.repository }}
+  SERVER: ${{ github.server_url }}
+  SHA: ${{ github.sha }}
+  TOKEN: ${{ secrets.DEPLOY_TOKEN }}
 
 jobs:
+  # Сборка образа из opencode-build/Dockerfile и публикация в реестр Forgejo.
+  # Паттерн как в gosopds: джоба в alpine-контейнере, docker-cli через apk;
+  # dind-демон живёт на шлюзе контейнера джобы (tcp://<gw>:2375, без TLS),
+  # авторизация через ~/.docker/config.json (DEPLOY_TOKEN, фолбэк GITHUB_TOKEN).
   build-and-push:
     runs-on: ubuntu-latest
+    container:
+      image: alpine:3.25
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Prerequisites - git (checkout), curl, iproute2 (dind gateway), docker-cli + buildx
+        run: apk add --no-cache git curl iproute2 docker-cli docker-cli-buildx
 
-      - name: Docker environment (diagnostic)
-        run: |
-          echo "== docker version =="
-          docker version
-          echo "== insecure registries =="
-          docker info 2>/dev/null | sed -n '/Insecure Registries/,+6p' || true
+      - name: Checkout source
+        uses: https://data.forgejo.org/actions/checkout@v4
 
-      - name: Log in to container registry
+      - name: Build opencode-build/Dockerfile; push latest and sha-<short>
         run: |
-          printf '%s' "${{ secrets.REGISTRY_TOKEN }}" \
-            | docker login "$REGISTRY" -u "${{ github.actor }}" --password-stdin
-
-      - name: Build image
-        run: |
+          set -eu
+          registry="${SERVER#*://}"; registry="${registry%/}"
+          owner=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
+          repo="${REPO##*/}"
+          image="$registry/$owner/$repo"
+          token="${TOKEN:-$GITHUB_TOKEN}"
+          gw="$(ip route show default | awk '{print $3; exit}')"
+          [ -n "$gw" ] || { echo "no default gateway detected"; exit 1; }
+          export DOCKER_HOST="tcp://${gw}:2375"
+          export DOCKER_BUILDKIT=1
+          docker info > /dev/null || { echo "cannot reach docker daemon at $DOCKER_HOST"; exit 1; }
+          mkdir -p ~/.docker
+          printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$registry" \
+            "$(printf '%s:%s' "$owner" "$token" | base64 | tr -d '\n')" > ~/.docker/config.json
+          sha=$(printf '%s' "$SHA" | cut -c1-7)
           docker build \
-            --tag "$REGISTRY/$IMAGE_NAME:latest" \
-            --tag "$REGISTRY/$IMAGE_NAME:sha-${{ github.sha }}" \
+            -t "$image:latest" \
+            -t "$image:sha-$sha" \
+            --label "org.opencontainers.image.source=${SERVER%/}/$REPO" \
+            --label "org.opencontainers.image.revision=$SHA" \
             ./opencode-build
-
-      - name: Push image
-        run: |
-          docker push "$REGISTRY/$IMAGE_NAME:latest"
-          docker push "$REGISTRY/$IMAGE_NAME:sha-${{ github.sha }}"
+          docker push "$image:latest"
+          docker push "$image:sha-$sha"

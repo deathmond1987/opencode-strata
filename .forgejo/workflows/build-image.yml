@@ -6,6 +6,9 @@ on:
     paths:
       - "opencode-build/**"
       - ".forgejo/workflows/build-image.yml"
+  schedule:
+    # еженедельная пересборка: понедельник, 01:00 (часовой пояс сервера Forgejo)
+    - cron: "0 1 * * 1"
   workflow_dispatch:
 
 defaults:
@@ -28,8 +31,8 @@ jobs:
     container:
       image: alpine:3.25
     steps:
-      - name: Prerequisites - git, nodejs (checkout action), curl, iproute2 (dind gateway), docker-cli + buildx
-        run: apk add --no-cache git nodejs curl iproute2 docker-cli docker-cli-buildx
+      - name: Prerequisites - git, nodejs (checkout action), curl, jq, iproute2 (dind gateway), docker-cli + buildx
+        run: apk add --no-cache git nodejs curl jq iproute2 docker-cli docker-cli-buildx
 
       - name: Checkout source
         uses: https://data.forgejo.org/actions/checkout@v4
@@ -59,3 +62,35 @@ jobs:
             ./opencode-build
           docker push "$image:latest"
           docker push "$image:sha-$sha"
+
+      # Ретенция: каждый тег в реестре Forgejo — отдельная версия пакета.
+      # Удаляем все sha-* теги кроме keep самых свежих; latest и любые не-sha
+      # теги не трогаем. Blob'ы на диске сервера подбирает cron cleanup_packages.
+      - name: Prune old sha-* tags (keep latest + newest 5 sha-* builds)
+        run: |
+          set -eu
+          registry="${SERVER#*://}"; registry="${registry%/}"
+          owner=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
+          repo="${REPO##*/}"
+          token="${TOKEN:-$GITHUB_TOKEN}"
+          api="${SERVER%/}/api/v1/packages/$owner"
+          keep=5
+          curl -fsS -H "Authorization: token $token" \
+            "$api?type=container&q=$repo&limit=50" > /tmp/versions.json
+          jq -r --arg name "$repo" --argjson keep "$keep" '
+            [.[] | select(.name == $name and (.version | startswith("sha-")))]
+            | sort_by(.created_at) | reverse
+            | .[$keep:]
+            | .[].version
+          ' /tmp/versions.json > /tmp/old-tags.txt
+          if [ -s /tmp/old-tags.txt ]; then
+            while read -r tag; do
+              [ -n "$tag" ] || continue
+              code=$(curl -s -o /dev/null -w "%{http_code}" -X DELETE \
+                -H "Authorization: token $token" "$api/container/$repo/$tag")
+              echo "delete $tag -> HTTP $code"
+              case "$code" in 2*) ;; *) echo "unexpected response deleting $tag" >&2; exit 1;; esac
+            done < /tmp/old-tags.txt
+          else
+            echo "nothing to prune"
+          fi

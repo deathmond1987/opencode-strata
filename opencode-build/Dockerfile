@@ -171,21 +171,22 @@ COPY --chown=opencode-dev:opencode-dev <<'JSONC' /home/opencode-dev/.config/open
       "extensions": [".html", ".css"]
     }
   },
-  "provider": {
+  "providers": {
     "strata": {
-      "npm": "@ai-sdk/openai-compatible",
       "name": "Strata Engine",
-      "limit": {
-        "context": 65536,
-        "output": 8192
-      },
-      "options": {
-        "baseURL": "http://172.2.0.1:8080/v1",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://172.2.0.1:15000/v1",
         "apiKey": "{env:STRATA_API_KEY}"
       },
       "models": {
         "local-model": {
-          "name": "local-model"
+          "modelID": "local-model",
+          "name": "local-model",
+          "limit": {
+            "context": 131072,
+            "output": 131064
+          }
         }
       }
     }

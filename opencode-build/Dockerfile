@@ -87,6 +87,7 @@ RUN npm install -g \
         --allow-scripts=@opencode/cli \
         @opencode/cli \
         pyright \
+        typescript \
         typescript-language-server \
         bash-language-server \
         @ansible/ansible-language-server \

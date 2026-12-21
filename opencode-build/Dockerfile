@@ -47,6 +47,7 @@ RUN apk add --no-cache \
         nodejs \
         npm \
         typescript \
+        deno \
         go \
         rust \
         cargo \
@@ -96,6 +97,10 @@ RUN npm install -g \
         vscode-langservers-extracted \
         yaml-language-server \
         @biomejs/biome \
+        @vue/language-server \
+        @astrojs/language-server \
+        svelte-language-server \
+        oxlint \
         dockerfile-language-server-nodejs
 
 RUN apk add openssl-dev && \

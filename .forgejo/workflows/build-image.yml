@@ -53,7 +53,14 @@ jobs:
           mkdir -p ~/.docker
           printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$registry" \
             "$(printf '%s:%s' "$owner" "$token" | base64 | tr -d '\n')" > ~/.docker/config.json
+          # --pull — свежий alpine:latest; CACHEBUST — номер недели (меняется
+          # раз в неделю), плановая сборка в понедельник инвалидирует кэш
+          # apk/npm/cargo-слоёв и тянет новые версии; внутри недели значение
+          # стабильно — push-сборки остаются на кэше.
+          cachebust=$(( $(date +%s) / 604800 ))
           docker build \
+            --pull \
+            --build-arg "CACHEBUST=${cachebust}" \
             -t "$image:latest" \
             --label "org.opencontainers.image.source=${SERVER%/}/$REPO" \
             --label "org.opencontainers.image.revision=$SHA" \

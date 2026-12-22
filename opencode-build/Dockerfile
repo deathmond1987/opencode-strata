@@ -120,8 +120,18 @@ RUN adduser -D -u 1000 -h /home/opencode-dev opencode-dev && \
 
 RUN chown -R opencode-dev:opencode-dev /home/opencode-dev
 
+# Каталог сессий OpenCode: владелец — opencode-dev (может писать),
+# группе/остальным запись закрыта (go-w).
+RUN install -d -m 755 -o opencode-dev -g opencode-dev /tmp/opencode
+
 USER opencode-dev
 WORKDIR /home/opencode-dev
+
+# browse — MCP-сервер (stdio) для управления реальным браузером пользователя.
+# В compose-сценарии /home/opencode-dev монтируется с хоста и затеняет эту
+# копию; в образе browse нужен для запуска без монтирования home.
+# --agent none: конфиг MCP прописан вручную в opencode.jsonc, а не установщиком.
+RUN curl -fsSL https://opencode.ai/browse/install | bash -s -- --agent none
 
 #CMD ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
 CMD ["opencode"]

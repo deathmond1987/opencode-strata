@@ -16,6 +16,8 @@
 - **тулчейны**: nodejs/npm, go, rust/cargo, python3/pip, zig, clang/lld, cmake, meson, build-base
 - **LSP-серверы**: pyright, typescript, gopls, rust-analyzer, clangd, zls, bash, lua, yaml, dockerfile, ansible и др.
 - **инструменты**: git + git-lfs, docker-cli (+ buildx/compose), forgejo-cli, gh, ripgrep, fd, jq, fzf, shellcheck, ruff, sqlite
+- **browse** (`~/.local/bin/browse`) — MCP-сервер для управления реальным браузером; браузер на другой машине
+  подключается к relay через расширение Chrome (`browse set hostname 0.0.0.0 && browse pair`)
 - пользователь `opencode-dev` (uid 1000), home — `/home/opencode-dev`
 - `CMD ["opencode"]` — запускается TUI
 

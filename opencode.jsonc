@@ -1,6 +1,17 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "strata/local-model",
+  "mcp": {
+    "servers": {
+      "browse": {
+        "type": "local",
+        "command": ["/home/opencode-dev/.local/bin/browse", "mcp"],
+        "environment": {
+          "OPENCODE_BROWSER_PORT": "19988"
+        }
+      }
+    }
+  },
   "plugins": ["opencode-lsp-reborn@latest"],
   "lsp": {
     "clangd": {

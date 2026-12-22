@@ -72,13 +72,34 @@ docker run --rm -it \
 | Файл | Что поднимает |
 |---|---|
 | `docker-compose-strata.yml` | Strata Engine (GPU, порт 15000) |
-| `docker-compose.yml` | среду opencode (`opencode-env`) |
-| `start-opencode.sh` | одна команда: стартует Strata (если не запущен), ждёт healthy, запускает opencode |
+| `docker-compose.yml` | **opencode server** (`opencode serve` на порту 4096) |
+| `start-opencode.sh` | одна команда: стартует Strata (если не запущен), ждёт healthy, поднимает сервер в фоне |
 
 ```bash
-./start-opencode.sh                          # интерактивный TUI
+./start-opencode.sh                          # сервер в фоне (основной сценарий)
 ./start-opencode.sh run 'промпт'            # неинтерактивный режим opencode
-# любые другие аргументы скрипта уходят как есть в opencode
+# любые другие аргументы скрипта уходят как есть в opencode (TUI и т.п.)
+```
+
+### Подключение к серверу с хоста
+
+Сервер (`opencode serve`) отдаёт HTTP-API и web UI на `4096` (пароль — `OPENCODE_PASSWORD`
+из `docker-compose.yml`):
+
+```bash
+# TUI на хосте, подключающийся к серверу в контейнере:
+OPENCODE_PASSWORD=<пароль> opencode --server http://<host>:4096
+
+# Desktop-приложение: в поле server address указать http://<host>:4096, ввести пароль
+
+# Web UI: сгенерировать одноразовую ссылку/QR и открыть её в браузере:
+docker exec opencode-dev opencode pair
+```
+
+Интерактивный TUI **внутри** контейнера:
+
+```bash
+docker compose run --rm opencode-env opencode
 ```
 
 `docker-compose.yml` монтирует:
@@ -116,11 +137,11 @@ services:
 docker compose pull opencode-env        # при override-способе сначала pull,
                                         # чтобы compose гарантированно взял реестр, а не local build
 
-# 2. поднять контейнер (TUI стартует внутри, контейнер живёт в фоне)
+# 2. поднять контейнер (opencode serve стартует внутри, контейнер живёт в фоне)
 docker compose up -d opencode-env
 
-# 3. подключиться к TUI или открыть shell в контейнере
-docker attach opencode-dev             # интерактив с запущенным TUI
+# 3. проверить сервер или открыть shell в контейнере
+curl -u opencode:qweqweqwe http://localhost:4096/api/info   # проверка сервера
 docker exec -it opencode-dev bash      # отдельная shell-сессия в контейнере
 
 # 4. остановить

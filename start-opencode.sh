@@ -46,5 +46,27 @@ while true; do
   sleep 2
 done
 
-echo "==> Запускаем Opencode..."
-docker compose run --rm opencode-env "$@"
+if [ $# -gt 0 ]; then
+    # Явные аргументы — интерактивный/run-режим opencode (например: ./start-opencode.sh run 'промпт')
+    echo "==> Запускаем opencode с аргументами: $*"
+    docker compose run --rm opencode-env opencode "$@"
+    exit 0
+fi
+
+echo "==> Запускаем opencode server (фон, порт 4096)..."
+docker compose up -d opencode-env
+
+HOST_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+HOST_IP=${HOST_IP:-<host-ip>}
+
+echo ""
+echo "==> Сервер запущен: http://${HOST_IP}:4096"
+echo "    Пароль: \$OPENCODE_PASSWORD из docker-compose.yml"
+echo ""
+echo "Подключение с хоста:"
+echo "  TUI:      OPENCODE_PASSWORD=<пароль> opencode --server http://${HOST_IP}:4096"
+echo "  Desktop:  в поле server address указать http://${HOST_IP}:4096 и ввести пароль"
+echo "  Web:      docker exec opencode-dev opencode pair   # ссылка/QR для входа"
+echo ""
+echo "Логи:  docker logs -f opencode-dev"
+echo "Стоп:  docker compose stop opencode-env"

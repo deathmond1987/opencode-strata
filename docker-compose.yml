@@ -3,11 +3,13 @@ services:
     build: ./opencode-build
     container_name: opencode-dev
     restart: unless-stopped
+    # Серверный режим: opencode serve поднимает HTTP-API + web UI на 4096.
+    # При network_mode: host пробрасывать порты не нужно — сервер слушает
+    # 4096 прямо на хосте. TUI-режим: docker compose run --rm opencode-env opencode
+    command: opencode serve --hostname 0.0.0.0 --port 4096
     environment:
       STRATA_API_KEY: "sk-strata-yhlgrrWsqXKw5BZnZH50hR2ZSWipOlaE"
       OPENCODE_PASSWORD: "qweqweqwe"
-    ports:
-      - 4096:4096
     volumes:
       - ./workspace:/workspace
 #      - ./opencode-files/opencode-data:/home/opencode-dev/.local/share/opencode
@@ -21,5 +23,3 @@ services:
     group_add:
       - "973"
     network_mode: host
-    stdin_open: true
-    tty: true

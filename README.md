@@ -69,13 +69,15 @@ docker run --rm -it \
 
 ## Запуск через docker compose (рекомендуется)
 
-В репозитории готовы compose-файлы:
+В репозитории — один compose-файл `docker-compose.yml` с двумя сервисами:
 
-| Файл | Что поднимает |
+| Сервис | Что поднимает |
 |---|---|
-| `docker-compose-strata.yml` | Strata Engine (GPU, порт 15000) |
-| `docker-compose.yml` | **opencode server** (`opencode serve` на порту 4096) |
-| `start-opencode.sh` | одна команда: стартует Strata (если не запущен), ждёт healthy, поднимает сервер в фоне |
+| `strata` | Strata Engine (GPU, порт 15000); healthcheck из образа |
+| `opencode-env` | **opencode server** (`opencode serve` на порту 4096); стартует только после `strata` в состоянии healthy |
+
+Плюс `start-opencode.sh` — одна команда: стартует Strata (если не запущен), ждёт
+healthy и поднимает сервер в фоне.
 
 ```bash
 ./start-opencode.sh                          # сервер в фоне (основной сценарий)
@@ -168,11 +170,13 @@ docker compose up -d opencode-env        # пересоздаст контейн
 ```
 
 **Вместе со Strata Engine** (модель должна быть доступна по адресу из конфига
-`baseURL`, по умолчанию `http://172.2.0.1:15000/v1`):
+`baseURL`, по умолчанию `http://172.2.0.1:15000/v1`). Strata и opencode теперь
+описаны в одном `docker-compose.yml`, а `opencode-env` стартует только после того,
+как `strata` перейдёт в состояние healthy (`depends_on: condition: service_healthy`,
+healthcheck наследуется от образа):
 
 ```bash
-docker compose -f docker-compose-strata.yml up -d   # 1. сервер модели (GPU, порт 15000)
-docker compose up -d opencode-env                   # 2. среда opencode
+docker compose up -d    # поднимет strata, дождётся healthy и стартует opencode server
 ```
 
 Или одной командой `./start-opencode.sh` — скрипт сам поднимет Strata, дождётся
@@ -200,8 +204,7 @@ docker build -t 192.168.1.37:3000/kosh/opencode-strata:latest ./opencode-build
 ```
 opencode-build/Dockerfile        # образ
 opencode.jsonc                   # конфиг opencode (V2), шаблон для своего окружения
-docker-compose.yml               # среда opencode
-docker-compose-strata.yml        # Strata Engine
+docker-compose.yml               # Strata Engine + opencode server (один файл, opencode ждёт healthy strata)
 start-opencode.sh                # запуск «одной кнопкой»
 workspace/                       # рабочие файлы проекта
 opencode/                        # persistent home контейнера (конфиг/кэш/state)

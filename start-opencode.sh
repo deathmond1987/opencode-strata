@@ -1,63 +1,29 @@
 #!/bin/bash
 set -e
 
-CONTAINER_NAME="strata"
-SHOULD_STOP_STRATA=false
+# Все сервисы (strata + opencode) описаны в одном docker-compose.yml:
+#   - strata       — Strata Engine (GPU, порт 15000); healthcheck наследуется от образа
+#                    (GET /v1/models с ключом; healthy только когда сервер отвечает и
+#                    модель загружена, пока грузится — starting);
+#   - opencode-env — opencode server (порт 4096); стартует только после strata в
+#                    состоянии healthy (depends_on: condition: service_healthy).
+#
+# И `compose up`, и `compose run` автоматически поднимают strata и ждут его healthy,
+# поэтому ручное управление контейнером здесь не нужно.
 
-cleanup() {
-    if [ "$SHOULD_STOP_STRATA" = true ]; then
-        echo -e "\n==> Скрипт завершен. Останавливаю Strata..."
-        docker compose -f docker-compose-strata.yml stop
-        # Или можно использовать: docker stop "$CONTAINER_NAME"
-    fi
-}
-
-trap cleanup EXIT INT TERM
-
-echo "==> Проверяем состояние контейнера $CONTAINER_NAME..."
-STATUS=$(docker inspect --format='{{.State.Status}}' "$CONTAINER_NAME" 2>/dev/null || echo "not_found")
-
-if [ "$STATUS" = "running" ]; then
-    echo "==> Strata уже запущен (был включен ранее), выключать при выходе не будем."
-else
-    if [ "$STATUS" = "exited" ] || [ "$STATUS" = "created" ]; then
-        echo "==> Strata остановлен. Запускаем..."
-        docker start "$CONTAINER_NAME"
-    else
-        echo "==> Strata не найден. Создаем и запускаем через docker-compose-strata.yml..."
-        docker compose -f docker-compose-strata.yml up -d
-    fi
-    SHOULD_STOP_STRATA=true
-fi
-
-echo "==> Ждем, пока Strata перейдет в состояние healthy..."
-while true; do
-  HEALTH_STATUS=$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$CONTAINER_NAME" 2>/dev/null || echo "starting")
-
-  if [ "$HEALTH_STATUS" = "healthy" ] || [ "$HEALTH_STATUS" = "no-healthcheck" ]; then
-    echo -e "\n==> Strata готов к работе!"
-    break
-  elif [ "$HEALTH_STATUS" = "unhealthy" ]; then
-    echo -e "\nОшибка: Strata перешел в состояние unhealthy!"
-    exit 1
-  fi
-
-  echo -n "."
-  sleep 2
-done
+OPENCODE_PASSWORD="${OPENCODE_PASSWORD:-qweqweqwe}"
+SERVER_URL="http://127.0.0.1:4096"
 
 if [ $# -gt 0 ]; then
-    # Явные аргументы — интерактивный/run-режим opencode (например: ./start-opencode.sh run 'промпт')
+    # Явные аргументы — run/TUI-режим opencode в одноразовом контейнере.
+    # compose сам поднимет strata и дождётся его healthy перед запуском.
     echo "==> Запускаем opencode с аргументами: $*"
     docker compose run --rm opencode-env opencode "$@"
     exit 0
 fi
 
-OPENCODE_PASSWORD="${OPENCODE_PASSWORD:-qweqweqwe}"
-SERVER_URL="http://127.0.0.1:4096"
-
-echo "==> Запускаем opencode server (фон, порт 4096)..."
-docker compose up -d opencode-env
+echo "==> Поднимаем strata; compose дождётся его healthy и стартует opencode server (порт 4096)..."
+docker compose up -d
 
 echo "==> Ждем, пока сервер opencode ответит на ${SERVER_URL}..."
 for i in $(seq 1 30); do
@@ -80,7 +46,7 @@ echo ""
 echo "Сервер:   http://${HOST_IP}:4096 (пароль OPENCODE_PASSWORD)"
 echo "Desktop:  server address http://${HOST_IP}:4096"
 echo "Web:      docker exec opencode-dev opencode pair   # ссылка/QR"
-echo "Стоп:     docker compose stop opencode-env"
+echo "Стоп:     docker compose down"
 echo ""
 
 docker exec -it \

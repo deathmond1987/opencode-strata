@@ -1,4 +1,42 @@
 services:
+  strata:
+    image: ghcr.io/niko1221/strata:0.2.38-cuda13
+    container_name: strata
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:15000:8080"
+    environment:
+      FAMILY: ${FAMILY:-qwen4-35b-a3b}
+      MODEL: ${MODEL:-ud-iq4_xs}
+      PRESET: ${PRESET:-ud-iq4-xs}
+      MODEL_PATH: ""
+      CONTEXT: ${CONTEXT:-128k}
+      KV: ${KV:-int8}
+      MTP: ${MTP:-on}
+      VISION: ${VISION:-off}
+      EFFORT: ${EFFORT:-high}
+      TUNE: ${TUNE:-quick}
+      PARALLEL: ${PARALLEL:-1}
+      STRATA_PCIE_FAST_LINK: "1"
+      API_KEY: "${STRATA_API_KEY:-sk-strata-yhlgrrWsqXKw5BZnZH50hR2ZSWipOlaE}"
+    volumes:
+      - ./strata-data2:/data
+#      - /srv/gguf/qwen4-35b-a3b:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    shm_size: 2gb
+    stop_grace_period: 2m
+    # Healthcheck наследуется от образа (/opt/strata/healthcheck.sh):
+    # GET /v1/models с API-ключом; healthy только когда сервер отвечает и модель загружена.
+    # Пока модель грузится — статус starting, а не unhealthy.
+
   opencode-env:
     build: ./opencode-build
     container_name: opencode-dev
@@ -23,3 +61,8 @@ services:
     group_add:
       - "973"
     network_mode: host
+    # Стартуем только после того, как strata перейдёт в состояние healthy
+    # (healthcheck приходит из образа strata).
+    depends_on:
+      strata:
+        condition: service_healthy

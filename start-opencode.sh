@@ -33,7 +33,7 @@ fi
 echo "==> Ждем, пока Strata перейдет в состояние healthy..."
 while true; do
   HEALTH_STATUS=$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$CONTAINER_NAME" 2>/dev/null || echo "starting")
-  
+
   if [ "$HEALTH_STATUS" = "healthy" ] || [ "$HEALTH_STATUS" = "no-healthcheck" ]; then
     echo -e "\n==> Strata готов к работе!"
     break
@@ -41,7 +41,7 @@ while true; do
     echo -e "\nОшибка: Strata перешел в состояние unhealthy!"
     exit 1
   fi
-  
+
   echo -n "."
   sleep 2
 done
@@ -83,12 +83,6 @@ echo "Web:      docker exec opencode-dev opencode pair   # ссылка/QR"
 echo "Стоп:     docker compose stop opencode-env"
 echo ""
 
-# Открываем TUI, подключенный к серверу: на хосте (если есть opencode CLI),
-# иначе внутри контейнера. Выход из TUI сервер не останавливает.
-if command -v opencode >/dev/null 2>&1; then
-    echo "==> Запускаем TUI (хост) -> ${SERVER_URL}"
-    OPENCODE_PASSWORD="$OPENCODE_PASSWORD" opencode --server "$SERVER_URL"
-else
-    echo "==> opencode CLI на хосте не найден, запускаю TUI внутри контейнера"
-    docker exec -it opencode-dev opencode --server "$SERVER_URL"
-fi
+docker exec -it \
+  -e OPENCODE_PASSWORD="$OPENCODE_PASSWORD" \
+  opencode-dev opencode --server "$SERVER_URL"

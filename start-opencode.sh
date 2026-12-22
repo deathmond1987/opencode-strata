@@ -1,22 +1,10 @@
 #!/bin/bash
 set -e
 
-# Все сервисы (strata + opencode) описаны в одном docker-compose.yml:
-#   - strata       — Strata Engine (GPU, порт 15000); healthcheck наследуется от образа
-#                    (GET /v1/models с ключом; healthy только когда сервер отвечает и
-#                    модель загружена, пока грузится — starting);
-#   - opencode-env — opencode server (порт 4096); стартует только после strata в
-#                    состоянии healthy (depends_on: condition: service_healthy).
-#
-# И `compose up`, и `compose run` автоматически поднимают strata и ждут его healthy,
-# поэтому ручное управление контейнером здесь не нужно.
-
 OPENCODE_PASSWORD="${OPENCODE_PASSWORD:-qweqweqwe}"
 SERVER_URL="http://127.0.0.1:4096"
 
 if [ $# -gt 0 ]; then
-    # Явные аргументы — run/TUI-режим opencode в одноразовом контейнере.
-    # compose сам поднимет strata и дождётся его healthy перед запуском.
     echo "==> Запускаем opencode с аргументами: $*"
     docker compose run --rm opencode-env opencode "$@"
     exit 0

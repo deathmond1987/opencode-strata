@@ -44,6 +44,7 @@ RUN apk add --no-cache \
         which \
         tzdata \
         build-base \
+        clang \
         cmake \
         pkgconf \
         make \
@@ -52,7 +53,6 @@ RUN apk add --no-cache \
         ccache \
         nodejs \
         npm \
-        typescript \
         deno \
         go \
         rust \
@@ -82,6 +82,7 @@ RUN apk add --no-cache \
         ruff \
         libstdc++
 RUN CLANG_VER=$(clang --version | sed -n 's/.*clang version \([0-9]\{1,2\}\).*/\1/p') && \
+    [ -n "$CLANG_VER" ] || { echo "ERROR: failed to parse clang version" >&2; exit 1; } && \
     apk add --no-cache "clang${CLANG_VER}-extra-tools" "clang${CLANG_VER}-dev" "lld${CLANG_VER}" && \
     git config --system --add safe.directory '*' && \
     git config --system user.name 'OpenCode Dev' && \
@@ -109,9 +110,11 @@ RUN npm install -g \
         oxlint \
         dockerfile-language-server-nodejs
 
-RUN apk add openssl-dev && \
-    cargo install --locked forgejo-cli -j 20 && \
+# hadolint ignore=DL3019
+RUN apk add --no-cache openssl-dev && \
+    CARGO_HOME=/usr/local/cargo cargo install --locked forgejo-cli -j 20 && \
     apk del openssl-dev
+ENV PATH=/usr/local/cargo/bin:${PATH}
 
 RUN adduser -D -u 1000 -h /home/opencode-dev opencode-dev && \
     mkdir -p /home/opencode-dev/.local/share/opencode \
